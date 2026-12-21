@@ -1186,6 +1186,42 @@ describe('sthDatabase tests', function () {
             );
         });
 
+        describe('password masking for the logs', function () {
+            it('should mask the password of the authentication', function () {
+                expect(sthDatabase.maskAuthentication('sth-user:s3cr3t')).to.equal('sth-user:***');
+            });
+
+            it('should mask the whole password even if it includes colons, at signs or slashes', function () {
+                expect(sthDatabase.maskAuthentication('sth-user:a:b@c/d')).to.equal('sth-user:***');
+            });
+
+            it('should leave an authentication without password unchanged', function () {
+                expect(sthDatabase.maskAuthentication('sth-user')).to.equal('sth-user');
+            });
+
+            it('should keep the password in the URL used to connect to the database', function (done) {
+                this.timeout(5000);
+                sthDatabase.connect(
+                    {
+                        authentication: 'sth-user:s3cr3t',
+                        dbURI: 'localhost:1',
+                        reconnectTries: 1,
+                        reconnectInterval: 100
+                    },
+                    function () {
+                        // The connection fails since nothing listens on the port, only the URL is checked
+                        expect(sthDatabase.connectionURL).to.equal('mongodb://sth-user:s3cr3t@localhost:1/');
+                        done();
+                    }
+                );
+            });
+
+            it('should leave an empty authentication unchanged', function () {
+                expect(sthDatabase.maskAuthentication('')).to.equal('');
+                expect(sthDatabase.maskAuthentication(undefined)).to.equal(undefined);
+            });
+        });
+
         describe('collection access', function () {
             before(function (done) {
                 connectToDatabase(done);

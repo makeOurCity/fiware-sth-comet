@@ -137,6 +137,34 @@ describe('STH process lifecycle', function () {
             });
         });
 
+        it('should not write the database password to the logs', function (done) {
+            this.timeout(15000);
+            const password = 'n0t-in-the-logs';
+            const child = sthTestProcess.spawnSth({
+                STH_PORT: PORT,
+                DB_URI: CLOSED_DB_URI,
+                DB_USERNAME: 'sth-user',
+                DB_PASSWORD: password,
+                DB_RECONNECT_TRIES: 1,
+                DB_RECONNECT_INTERVAL: 100,
+                LOGOPS_LEVEL: 'DEBUG'
+            });
+            sthTestProcess.waitForExit(child, 10000, function (err, exitInfo) {
+                try {
+                    expect(err).to.equal(null);
+                    expect(exitInfo).to.eql({ code: 1, signal: null });
+                    expect(child.output).to.contain('Database password set (value hidden)');
+                    expect(child.output).to.contain(
+                        'Establishing connection to the database at mongodb://sth-user:***@localhost:1/'
+                    );
+                    expect(child.output).not.to.contain(password);
+                } catch (assertionError) {
+                    return done(assertionError);
+                }
+                return done();
+            });
+        });
+
         it('should exit with code 1 if the port is already in use', function (done) {
             this.timeout(15000);
             const blocker = net.createServer();
